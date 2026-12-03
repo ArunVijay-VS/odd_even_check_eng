@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Locator } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { checkNumber } from "../../src/api/oddEvenCheckClient";
 import { OddEvenCheckerPage } from "../../src/pages/OddEvenCheckerPage";
+import type { CheckOutcome } from "../../src/types/oddEvenCheck";
 
 vi.mock(import("../../src/api/oddEvenCheckClient"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -23,6 +25,30 @@ async function renderPage() {
   };
 }
 
+/** Lets a late answer finish rendering, so a test can prove it was ignored. */
+function settle(): Promise<void> {
+  return new Promise((done) => setTimeout(done, 50));
+}
+
+function textOf(locator: Locator): string | null {
+  return locator.query()?.textContent ?? null;
+}
+
+function resultOutcome(
+  checkedNumber: number,
+  oddOrEven: "EVEN" | "ODD",
+): CheckOutcome {
+  return { kind: "result", result: { checkedNumber, oddOrEven } };
+}
+
+function deferredOutcome() {
+  let resolve: (outcome: CheckOutcome) => void = () => undefined;
+  const promise = new Promise<CheckOutcome>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 beforeEach(() => {
   checkNumberMock.mockReset();
 });
@@ -39,5 +65,65 @@ describe("F02 Add the Odd or Even Checker screen", () => {
     await expect.element(page.result).not.toBeInTheDocument();
     await expect.element(page.numberField).not.toHaveAttribute("aria-invalid");
     expect(checkNumberMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("F03 Check a number and show its result", () => {
+  it("EVEN: '<checkedNumber> is an Even number', and the field keeps the entry as typed", async () => {
+    checkNumberMock.mockResolvedValue(resultOutcome(1000, "EVEN"));
+    const page = await renderPage();
+
+    await page.numberField.fill("1,000");
+    await page.checkButton.click();
+
+    await expect.poll(() => textOf(page.result)).toBe("1000 is an Even number");
+    await expect.element(page.numberField).toHaveValue("1,000");
+    expect(checkNumberMock).toHaveBeenCalledExactlyOnceWith("1,000");
+  });
+
+  it("ODD: '<checkedNumber> is an Odd number'", async () => {
+    checkNumberMock.mockResolvedValue(resultOutcome(7, "ODD"));
+    const page = await renderPage();
+
+    await page.numberField.fill("7");
+    await page.checkButton.click();
+
+    await expect.poll(() => textOf(page.result)).toBe("7 is an Odd number");
+  });
+
+  it("a new result replaces the earlier one", async () => {
+    checkNumberMock
+      .mockResolvedValueOnce(resultOutcome(7, "ODD"))
+      .mockResolvedValueOnce(resultOutcome(8, "EVEN"));
+    const page = await renderPage();
+
+    await page.numberField.fill("7");
+    await page.checkButton.click();
+    await expect.element(page.result).toHaveTextContent("7 is an Odd number");
+    await page.numberField.fill("8");
+    await page.checkButton.click();
+
+    await expect.poll(() => textOf(page.result)).toBe("8 is an Even number");
+  });
+
+  it("two checks whose answers arrive out of order: only the second one's result is shown", async () => {
+    const first = deferredOutcome();
+    const second = deferredOutcome();
+    checkNumberMock
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    const page = await renderPage();
+
+    await page.numberField.fill("8");
+    await page.checkButton.click();
+    await page.numberField.fill("9");
+    await page.checkButton.click();
+    second.resolve(resultOutcome(9, "ODD"));
+    await expect.poll(() => textOf(page.result)).toBe("9 is an Odd number");
+    first.resolve(resultOutcome(8, "EVEN"));
+    await settle();
+
+    await expect.poll(() => textOf(page.result)).toBe("9 is an Odd number");
+    expect(checkNumberMock).toHaveBeenCalledTimes(2);
   });
 });

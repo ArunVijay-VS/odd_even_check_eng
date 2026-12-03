@@ -1,13 +1,42 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
+
+import { checkNumber } from "../api/oddEvenCheckClient";
+import type { CheckOutcome, CheckResult } from "../types/oddEvenCheck";
 
 const TITLE = "Odd or Even Checker";
 const NUMBER_LABEL = "Number";
 const CHECK_LABEL = "Check";
 const CLEAR_LABEL = "Clear";
 
+type Shown = { kind: "nothing" } | { kind: "result"; text: string };
+
+const NOTHING: Shown = { kind: "nothing" };
+
+function resultSentence({ checkedNumber, oddOrEven }: CheckResult): string {
+  const type = oddOrEven === "EVEN" ? "Even" : "Odd";
+  return `${checkedNumber} is an ${type} number`;
+}
+
 export function OddEvenCheckerPage() {
   const numberFieldId = useId();
   const [entry, setEntry] = useState("");
+  const [shown, setShown] = useState<Shown>(NOTHING);
+  // Only the latest check's answer is shown; an earlier answer arriving late is ignored.
+  const latestCheck = useRef(0);
+
+  async function handleCheck() {
+    const thisCheck = ++latestCheck.current;
+    const outcome = await checkNumber(entry);
+    if (thisCheck === latestCheck.current) {
+      show(outcome);
+    }
+  }
+
+  function show(outcome: CheckOutcome) {
+    if (outcome.kind === "result") {
+      setShown({ kind: "result", text: resultSentence(outcome.result) });
+    }
+  }
 
   return (
     <main className="checker">
@@ -23,13 +52,18 @@ export function OddEvenCheckerPage() {
         />
       </div>
       <div className="checker-actions">
-        <button type="button" className="checker-primary">
+        <button type="button" className="checker-primary" onClick={handleCheck}>
           {CHECK_LABEL}
         </button>
         <button type="button" className="checker-secondary">
           {CLEAR_LABEL}
         </button>
       </div>
+      {shown.kind === "result" && (
+        <div className="checker-result" role="status">
+          {shown.text}
+        </div>
+      )}
     </main>
   );
 }
