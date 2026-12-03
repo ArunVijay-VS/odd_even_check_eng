@@ -1,0 +1,36 @@
+[project]
+name = "odd-even-check-api"
+version = "1.0.0"
+description = "Odd or Even Number Check API (AXW-C001-U011)"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.165",
+    "uvicorn>=0.55",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2",
+    "httpx>=0.29",
+    "ruff>=0.17",
+    "mypy>=2.4",
+    "jsonschema>=4.26",
+    "pyyaml>=6.0",
+    "types-pyyaml",
+    "types-jsonschema",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
