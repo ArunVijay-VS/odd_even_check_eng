@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Locator } from "vitest/browser";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page as browserPage, type Locator } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { checkNumber } from "../../src/api/oddEvenCheckClient";
@@ -125,5 +125,49 @@ describe("F03 Check a number and show its result", () => {
 
     await expect.poll(() => textOf(page.result)).toBe("9 is an Odd number");
     expect(checkNumberMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("F08 Lay out the screen for mobile, tablet and desktop", () => {
+  const SIDE_MARGIN_PX = 16;
+  const MAX_WIDTH_PX = 480;
+
+  afterEach(async () => {
+    await browserPage.viewport(1280, 800);
+  });
+
+  async function layoutAt(width: number) {
+    await browserPage.viewport(width, 800);
+    const page = await renderPage();
+    const screenBox = page.screen
+      .getByRole("main")
+      .element()
+      .getBoundingClientRect();
+    const checkBox = page.checkButton.element().getBoundingClientRect();
+    const clearBox = page.clearButton.element().getBoundingClientRect();
+    return { screenBox, checkBox, clearBox };
+  }
+
+  it("599px: mobile, single column, full width with side margins, Check and Clear side by side", async () => {
+    const { screenBox, checkBox, clearBox } = await layoutAt(599);
+
+    expect(screenBox.left).toBe(SIDE_MARGIN_PX);
+    expect(screenBox.width).toBe(599 - 2 * SIDE_MARGIN_PX);
+    expect(clearBox.top).toBe(checkBox.top);
+    expect(clearBox.left).toBeGreaterThan(checkBox.right);
+  });
+
+  it("600px: desktop, single column, centred, max width 480px", async () => {
+    const { screenBox } = await layoutAt(600);
+
+    expect(screenBox.width).toBe(MAX_WIDTH_PX);
+    expect(screenBox.left).toBe((600 - MAX_WIDTH_PX) / 2);
+  });
+
+  it("1280px: desktop, single column, centred, max width 480px", async () => {
+    const { screenBox } = await layoutAt(1280);
+
+    expect(screenBox.width).toBe(MAX_WIDTH_PX);
+    expect(screenBox.left).toBe((1280 - MAX_WIDTH_PX) / 2);
   });
 });

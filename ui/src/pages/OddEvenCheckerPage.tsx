@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 
 import { checkNumber } from "../api/oddEvenCheckClient";
+import "./OddEvenCheckerPage.css";
 import type { CheckOutcome, CheckResult } from "../types/oddEvenCheck";
 
 const TITLE = "Odd or Even Checker";
