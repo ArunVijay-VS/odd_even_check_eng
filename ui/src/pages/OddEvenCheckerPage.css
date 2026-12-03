@@ -100,6 +100,11 @@ body {
   background: var(--checker-primary);
 }
 
+.checker-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .checker-secondary {
   color: var(--checker-text);
   background: var(--checker-secondary);

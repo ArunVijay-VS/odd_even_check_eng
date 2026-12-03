@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page as browserPage, type Locator } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
-import { checkNumber } from "../../src/api/oddEvenCheckClient";
+import {
+  CHECK_TIMEOUT_MS,
+  checkNumber,
+} from "../../src/api/oddEvenCheckClient";
 import { OddEvenCheckerPage } from "../../src/pages/OddEvenCheckerPage";
 import type { CheckOutcome } from "../../src/types/oddEvenCheck";
 
@@ -116,6 +119,9 @@ describe("F03 Check a number and show its result", () => {
 
     await page.numberField.fill("8");
     await page.checkButton.click();
+    // Check is disabled while a check is in progress (F07); Clear returns the screen to
+    // Empty, where Check is enabled (frame 1), so a second check can start before the first answers.
+    await page.clearButton.click();
     await page.numberField.fill("9");
     await page.checkButton.click();
     second.resolve(resultOutcome(9, "ODD"));
@@ -318,5 +324,91 @@ describe("F06 Clear the entry and the result", () => {
 
     await expect.element(page.numberField).toHaveValue("");
     await expect.element(page.result).not.toBeInTheDocument();
+  });
+});
+
+describe("F07 Show the loading state", () => {
+  it("while a check is in progress: Check disabled, the field and Clear usable, the earlier result stays", async () => {
+    const pending = deferredOutcome();
+    checkNumberMock
+      .mockResolvedValueOnce(resultOutcome(7, "ODD"))
+      .mockReturnValueOnce(pending.promise);
+    const page = await renderPage();
+    await page.numberField.fill("7");
+    await page.checkButton.click();
+    await expect.poll(() => textOf(page.result)).toBe("7 is an Odd number");
+
+    await page.numberField.fill("8");
+    await page.checkButton.click();
+
+    await expect.element(page.checkButton).toBeDisabled();
+    await expect.element(page.clearButton).toBeEnabled();
+    await page.numberField.fill("80");
+    await expect.element(page.numberField).toHaveValue("80");
+    await expect.poll(() => textOf(page.result)).toBe("7 is an Odd number");
+    pending.resolve(resultOutcome(8, "EVEN"));
+  });
+
+  it("when the answer arrives: Check is enabled again", async () => {
+    const pending = deferredOutcome();
+    checkNumberMock.mockReturnValueOnce(pending.promise);
+    const page = await renderPage();
+    await page.numberField.fill("8");
+    await page.checkButton.click();
+    await expect.element(page.checkButton).toBeDisabled();
+
+    pending.resolve(resultOutcome(8, "EVEN"));
+
+    await expect.poll(() => textOf(page.result)).toBe("8 is an Even number");
+    await expect.element(page.checkButton).toBeEnabled();
+  });
+
+  it("when the 5-second wait runs out: Check is enabled again", async () => {
+    vi.useFakeTimers();
+    try {
+      checkNumberMock.mockImplementationOnce(
+        () =>
+          new Promise<CheckOutcome>((resolve) => {
+            setTimeout(
+              () => resolve({ kind: "unreachable" }),
+              CHECK_TIMEOUT_MS,
+            );
+          }),
+      );
+      const page = await renderPage();
+      await page.numberField.fill("8");
+      await page.checkButton.click();
+      await vi.advanceTimersByTimeAsync(CHECK_TIMEOUT_MS - 1);
+      expect(page.checkButton.element()).toBeDisabled();
+
+      await vi.advanceTimersByTimeAsync(1);
+      vi.useRealTimers();
+
+      await expect.element(page.checkButton).toBeEnabled();
+      await expect
+        .element(
+          page.screen.getByText(
+            "Unable to check the number right now. Please try again.",
+            {
+              exact: true,
+            },
+          ),
+        )
+        .toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Clear while a check is in progress: the screen is Empty again, with Check enabled", async () => {
+    checkNumberMock.mockReturnValueOnce(deferredOutcome().promise);
+    const page = await renderPage();
+    await page.numberField.fill("8");
+    await page.checkButton.click();
+    await expect.element(page.checkButton).toBeDisabled();
+
+    await page.clearButton.click();
+
+    await expect.element(page.checkButton).toBeEnabled();
   });
 });

@@ -28,14 +28,17 @@ export function OddEvenCheckerPage() {
   const numberField = useRef<HTMLInputElement>(null);
   const [entry, setEntry] = useState("");
   const [shown, setShown] = useState<Shown>(NOTHING);
+  const [isChecking, setIsChecking] = useState(false);
   // Only the latest check's answer is shown; an earlier answer arriving late is ignored.
   const latestCheck = useRef(0);
   const hasMessage = shown.kind === "message";
 
   async function handleCheck() {
     const thisCheck = ++latestCheck.current;
+    setIsChecking(true);
     const outcome = await checkNumber(entry);
     if (thisCheck === latestCheck.current) {
+      setIsChecking(false);
       show(outcome);
     }
   }
@@ -53,6 +56,7 @@ export function OddEvenCheckerPage() {
   function handleClear() {
     // Moving on from the check in progress makes its answer stale, so it is ignored.
     latestCheck.current++;
+    setIsChecking(false);
     setEntry("");
     setShown(NOTHING);
   }
@@ -84,7 +88,12 @@ export function OddEvenCheckerPage() {
         )}
       </div>
       <div className="checker-actions">
-        <button type="button" className="checker-primary" onClick={handleCheck}>
+        <button
+          type="button"
+          className="checker-primary"
+          onClick={handleCheck}
+          disabled={isChecking}
+        >
           {CHECK_LABEL}
         </button>
         <button
