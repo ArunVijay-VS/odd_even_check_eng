@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 
 import { checkNumber } from "../api/oddEvenCheckClient";
+import { REFUSAL_MESSAGES } from "../constants/messages";
 import "./OddEvenCheckerPage.css";
 import type { CheckOutcome, CheckResult } from "../types/oddEvenCheck";
 
@@ -9,7 +10,10 @@ const NUMBER_LABEL = "Number";
 const CHECK_LABEL = "Check";
 const CLEAR_LABEL = "Clear";
 
-type Shown = { kind: "nothing" } | { kind: "result"; text: string };
+type Shown =
+  | { kind: "nothing" }
+  | { kind: "result"; text: string }
+  | { kind: "message"; text: string };
 
 const NOTHING: Shown = { kind: "nothing" };
 
@@ -20,10 +24,13 @@ function resultSentence({ checkedNumber, oddOrEven }: CheckResult): string {
 
 export function OddEvenCheckerPage() {
   const numberFieldId = useId();
+  const messageId = useId();
+  const numberField = useRef<HTMLInputElement>(null);
   const [entry, setEntry] = useState("");
   const [shown, setShown] = useState<Shown>(NOTHING);
   // Only the latest check's answer is shown; an earlier answer arriving late is ignored.
   const latestCheck = useRef(0);
+  const hasMessage = shown.kind === "message";
 
   async function handleCheck() {
     const thisCheck = ++latestCheck.current;
@@ -36,7 +43,14 @@ export function OddEvenCheckerPage() {
   function show(outcome: CheckOutcome) {
     if (outcome.kind === "result") {
       setShown({ kind: "result", text: resultSentence(outcome.result) });
+    } else if (outcome.kind === "refused") {
+      showMessage(REFUSAL_MESSAGES[outcome.code]);
     }
+  }
+
+  function showMessage(text: string) {
+    setShown({ kind: "message", text });
+    numberField.current?.focus();
   }
 
   return (
@@ -46,11 +60,19 @@ export function OddEvenCheckerPage() {
         <label htmlFor={numberFieldId}>{NUMBER_LABEL}</label>
         {/* Plain text, not a numeric field, so the entry stays exactly as typed. */}
         <input
+          ref={numberField}
           id={numberFieldId}
           type="text"
           value={entry}
           onChange={(event) => setEntry(event.target.value)}
+          aria-invalid={hasMessage || undefined}
+          aria-describedby={hasMessage ? messageId : undefined}
         />
+        {hasMessage && (
+          <p id={messageId} className="checker-message">
+            {shown.text}
+          </p>
+        )}
       </div>
       <div className="checker-actions">
         <button type="button" className="checker-primary" onClick={handleCheck}>

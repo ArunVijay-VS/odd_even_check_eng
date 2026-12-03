@@ -171,3 +171,63 @@ describe("F08 Lay out the screen for mobile, tablet and desktop", () => {
     expect(screenBox.left).toBe((1280 - MAX_WIDTH_PX) / 2);
   });
 });
+
+describe("F04 Show the message for a refused number", () => {
+  it.each([
+    ["OEN-4001", "", "Please enter a number"],
+    ["OEN-4002", "12abc", "Please enter a valid number"],
+    ["OEN-4003", "4.5", "Please enter a whole number"],
+    [
+      "OEN-4004",
+      "1000000000",
+      "Please enter a number between -999999999 and 999999999",
+    ],
+  ] as const)(
+    "%s: its message under the Number field, the earlier result replaced, focus on the field",
+    async (code, entry, message) => {
+      checkNumberMock
+        .mockResolvedValueOnce(resultOutcome(7, "ODD"))
+        .mockResolvedValueOnce({ kind: "refused", code });
+      const page = await renderPage();
+      await page.numberField.fill("7");
+      await page.checkButton.click();
+      await expect.element(page.result).toBeVisible();
+
+      await page.numberField.fill(entry);
+      await page.checkButton.click();
+
+      await expect
+        .element(page.screen.getByText(message, { exact: true }))
+        .toBeVisible();
+      await expect
+        .element(page.numberField)
+        .toHaveAccessibleDescription(message);
+      await expect
+        .element(page.numberField)
+        .toHaveAttribute("aria-invalid", "true");
+      await expect.element(page.numberField).toHaveFocus();
+      await expect.element(page.numberField).toHaveValue(entry);
+      await expect.element(page.result).not.toBeInTheDocument();
+    },
+  );
+
+  it("a result after a message replaces the message", async () => {
+    checkNumberMock
+      .mockResolvedValueOnce({ kind: "refused", code: "OEN-4002" })
+      .mockResolvedValueOnce(resultOutcome(8, "EVEN"));
+    const page = await renderPage();
+    await page.numberField.fill("abc");
+    await page.checkButton.click();
+    const message = page.screen.getByText("Please enter a valid number", {
+      exact: true,
+    });
+    await expect.element(message).toBeVisible();
+
+    await page.numberField.fill("8");
+    await page.checkButton.click();
+
+    await expect.poll(() => textOf(page.result)).toBe("8 is an Even number");
+    await expect.element(message).not.toBeInTheDocument();
+    await expect.element(page.numberField).not.toHaveAttribute("aria-invalid");
+  });
+});

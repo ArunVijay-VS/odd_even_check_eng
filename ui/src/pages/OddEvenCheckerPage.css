@@ -10,6 +10,7 @@
   --checker-result-bg: #eaf3ea;
   --checker-result-border: #3d8b40;
   --checker-focus: rgba(31, 95, 191, 0.35);
+  --checker-error: #b3261e;
 }
 
 body {
@@ -62,9 +63,20 @@ body {
   border-radius: 6px;
 }
 
+.checker-field input[aria-invalid="true"] {
+  border-color: var(--checker-error);
+}
+
 .checker-field input:focus {
   outline: 3px solid var(--checker-focus);
   outline-offset: 1px;
+}
+
+.checker-message {
+  margin: 6px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--checker-error);
 }
 
 .checker-actions {
