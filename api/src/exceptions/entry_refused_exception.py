@@ -2,7 +2,7 @@ from src.exceptions.errorcodes.errorcodes import ErrorCode
 
 
 class EntryRefusedError(Exception):
-    """The typed number is refused by a check rule (OEN-4001 to OEN-4004)."""
+    """The request or the typed number is refused (OEN-4000 to OEN-4004)."""
 
     def __init__(self, error_code: ErrorCode) -> None:
         super().__init__(error_code.value)

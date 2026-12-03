@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal
+from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -8,7 +8,7 @@ from src.exceptions.errorcodes.errorcodes import ErrorCode
 
 MIN_CHECKED_NUMBER = -999_999_999
 MAX_CHECKED_NUMBER = 999_999_999
-NUMBER_TO_CHECK_FIELD = "numberToCheck"
+NUMBER_TO_CHECK_FIELD: Final = "numberToCheck"
 
 
 class OddOrEven(StrEnum):
