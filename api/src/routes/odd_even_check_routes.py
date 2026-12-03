@@ -1,4 +1,5 @@
 import json
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -12,6 +13,7 @@ from src.models.odd_even_check_models import (
     OddEvenCheckResponse,
 )
 from src.services.odd_even_classifier import classify
+from src.utility.logger import log_event
 
 ODD_EVEN_CHECKS_PATH = "/api/odd-even-checks"
 
@@ -22,7 +24,9 @@ router = APIRouter()
 async def check_odd_or_even(request: Request) -> OddEvenCheckResponse:
     # The body is read by hand so the framework's automatic 422 never replaces OEN-4000/4001.
     number_to_check = _read_number_to_check(await request.body())
-    return classify(number_to_check)
+    result = classify(number_to_check)
+    log_event(logging.INFO, "Check completed", status_code=200, oddOrEven=result.oddOrEven.value)
+    return result
 
 
 def _read_number_to_check(body: bytes) -> str:
