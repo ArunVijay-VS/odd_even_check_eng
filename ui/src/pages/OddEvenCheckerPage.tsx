@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 
 import { checkNumber } from "../api/oddEvenCheckClient";
-import { REFUSAL_MESSAGES } from "../constants/messages";
+import { REFUSAL_MESSAGES, UNREACHABLE_MESSAGE } from "../constants/messages";
 import "./OddEvenCheckerPage.css";
 import type { CheckOutcome, CheckResult } from "../types/oddEvenCheck";
 
@@ -45,6 +45,8 @@ export function OddEvenCheckerPage() {
       setShown({ kind: "result", text: resultSentence(outcome.result) });
     } else if (outcome.kind === "refused") {
       showMessage(REFUSAL_MESSAGES[outcome.code]);
+    } else {
+      showMessage(UNREACHABLE_MESSAGE);
     }
   }
 

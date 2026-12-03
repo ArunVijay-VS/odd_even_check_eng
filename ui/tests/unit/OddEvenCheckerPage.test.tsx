@@ -231,3 +231,30 @@ describe("F04 Show the message for a refused number", () => {
     await expect.element(page.numberField).not.toHaveAttribute("aria-invalid");
   });
 });
+
+describe("F05 Show the try-again message when the checker can't be reached", () => {
+  const UNREACHABLE_MESSAGE =
+    "Unable to check the number right now. Please try again.";
+
+  it("can't be reached: the message under the Number field, the earlier result replaced, focus on the field", async () => {
+    checkNumberMock
+      .mockResolvedValueOnce(resultOutcome(7, "ODD"))
+      .mockResolvedValueOnce({ kind: "unreachable" });
+    const page = await renderPage();
+    await page.numberField.fill("7");
+    await page.checkButton.click();
+    await expect.element(page.result).toBeVisible();
+
+    await page.checkButton.click();
+
+    await expect
+      .element(page.screen.getByText(UNREACHABLE_MESSAGE, { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(page.numberField)
+      .toHaveAccessibleDescription(UNREACHABLE_MESSAGE);
+    await expect.element(page.numberField).toHaveFocus();
+    await expect.element(page.numberField).toHaveValue("7");
+    await expect.element(page.result).not.toBeInTheDocument();
+  });
+});
