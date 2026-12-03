@@ -50,6 +50,13 @@ export function OddEvenCheckerPage() {
     }
   }
 
+  function handleClear() {
+    // Moving on from the check in progress makes its answer stale, so it is ignored.
+    latestCheck.current++;
+    setEntry("");
+    setShown(NOTHING);
+  }
+
   function showMessage(text: string) {
     setShown({ kind: "message", text });
     numberField.current?.focus();
@@ -80,7 +87,11 @@ export function OddEvenCheckerPage() {
         <button type="button" className="checker-primary" onClick={handleCheck}>
           {CHECK_LABEL}
         </button>
-        <button type="button" className="checker-secondary">
+        <button
+          type="button"
+          className="checker-secondary"
+          onClick={handleClear}
+        >
           {CLEAR_LABEL}
         </button>
       </div>

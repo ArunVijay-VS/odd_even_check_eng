@@ -258,3 +258,65 @@ describe("F05 Show the try-again message when the checker can't be reached", () 
     await expect.element(page.result).not.toBeInTheDocument();
   });
 });
+
+describe("F06 Clear the entry and the result", () => {
+  it("Clear: no API call made; the field is empty and the result is removed", async () => {
+    checkNumberMock.mockResolvedValueOnce(resultOutcome(7, "ODD"));
+    const page = await renderPage();
+    await page.numberField.fill("7");
+    await page.checkButton.click();
+    await expect.element(page.result).toBeVisible();
+
+    await page.clearButton.click();
+
+    await expect.element(page.numberField).toHaveValue("");
+    await expect.element(page.result).not.toBeInTheDocument();
+    expect(checkNumberMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("Clear after a message removes the message", async () => {
+    checkNumberMock.mockResolvedValueOnce({
+      kind: "refused",
+      code: "OEN-4002",
+    });
+    const page = await renderPage();
+    await page.numberField.fill("abc");
+    await page.checkButton.click();
+    const message = page.screen.getByText("Please enter a valid number", {
+      exact: true,
+    });
+    await expect.element(message).toBeVisible();
+
+    await page.clearButton.click();
+
+    await expect.element(message).not.toBeInTheDocument();
+    await expect.element(page.numberField).toHaveValue("");
+    await expect.element(page.numberField).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("Clear on an empty screen changes nothing and shows no message", async () => {
+    const page = await renderPage();
+
+    await page.clearButton.click();
+
+    await expect.element(page.numberField).toHaveValue("");
+    await expect.element(page.result).not.toBeInTheDocument();
+    await expect.element(page.numberField).not.toHaveAttribute("aria-invalid");
+    expect(checkNumberMock).not.toHaveBeenCalled();
+  });
+
+  it("Clear while a check is in progress: that answer is ignored and the screen stays empty", async () => {
+    const pending = deferredOutcome();
+    checkNumberMock.mockReturnValueOnce(pending.promise);
+    const page = await renderPage();
+    await page.numberField.fill("8");
+    await page.checkButton.click();
+
+    await page.clearButton.click();
+    pending.resolve(resultOutcome(8, "EVEN"));
+    await settle();
+
+    await expect.element(page.numberField).toHaveValue("");
+    await expect.element(page.result).not.toBeInTheDocument();
+  });
+});
